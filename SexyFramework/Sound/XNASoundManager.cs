@@ -170,12 +170,18 @@ namespace Sexy
 
         public override double GetMasterVolume()
         {
-            return SoundEffect.MasterVolume;
+            return XNASoundInstance.sMasterVolume;
         }
 
+        // Not SoundEffect.MasterVolume: that also scales the music, which streams through a
+        // DynamicSoundEffectInstance (VorbisMusicPlayer). Effects apply this volume per instance.
         public override void SetMasterVolume(double theVolume)
         {
-            SoundEffect.MasterVolume = (float)theVolume * SOUND_LIMIT;
+            XNASoundInstance.sMasterVolume = (float)theVolume * SOUND_LIMIT;
+            for (int i = 0; i < mInstances.Count; i++)
+            {
+                mInstances[i].ApplyVolume();
+            }
         }
 
         public override void Flush()

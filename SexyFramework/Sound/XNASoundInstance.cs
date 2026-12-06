@@ -104,14 +104,24 @@ namespace Sexy
             {
                 mSound.IsLooped = looping;
             }
-            // MonoGame throws outside [0, 1]; the shake rattle asks for up to 1.5 (iOS clamped silently).
-            mSound.Volume = Math.Clamp(mBaseVolume * mVolume, 0f, 1f);
+            ApplyVolume();
             mSound.Pan = Math.Min(Math.Max(-1f, mBasePan + mPan), 1f);
             // mPitch is in semitones (Sexy's AdjustPitch: rate = 2^(steps/12)); MonoGame's Pitch is
             // in octaves, clamped to +/-1.
             mSound.Pitch = Math.Clamp(mPitch / 12f, -1f, 1f);
             mSound.Play();
             return true;
+        }
+
+        /// <summary>Sets the instance's volume from its own volume and the effects master volume.</summary>
+        public void ApplyVolume()
+        {
+            if (mSound == null || mSound.IsDisposed)
+            {
+                return;
+            }
+            // MonoGame throws outside [0, 1]; the shake rattle asks for up to 1.5 (iOS clamped silently).
+            mSound.Volume = Math.Clamp(mBaseVolume * mVolume * sMasterVolume, 0f, 1f);
         }
 
         public override bool Play(bool looping, bool autoRelease)
@@ -164,6 +174,9 @@ namespace Sexy
         private uint mId;
 
         private SoundEffectInstance mSound;
+
+        /// <summary>The effects master volume (XNASoundManager.SetMasterVolume); the music never sees it.</summary>
+        public static float sMasterVolume = 1f;
 
         private static Stack<XNASoundInstance> unusedObjects = new Stack<XNASoundInstance>(50);
     }
