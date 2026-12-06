@@ -74,7 +74,7 @@ namespace Sexy
         }
 
         /// <summary>This build's version (Directory.Build.props Version).</summary>
-        private static Version LocalVersion()
+        internal static Version LocalVersion()
         {
             return Normalize(typeof(UpdateChecker).Assembly.GetName().Version ?? new Version(0, 0));
         }

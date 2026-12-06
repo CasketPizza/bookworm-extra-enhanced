@@ -96,6 +96,35 @@ namespace Sexy
         }
 
         /// <summary>
+        /// Loads an image file outside Content (an absolute path, e.g. a downloaded More Games banner), premultiplied.
+        /// </summary>
+        public static Texture2D LoadFile(GraphicsDevice theDevice, string thePath)
+        {
+            uint[] pixels = null;
+            int w = 0;
+            int h = 0;
+            if (PlatformDecoder != null)
+            {
+                pixels = PlatformDecoder(File.ReadAllBytes(thePath), out w, out h);
+            }
+            if (pixels == null)
+            {
+                using (Stream s = File.OpenRead(thePath))
+                using (Texture2D tex = Texture2D.FromStream(theDevice, s))
+                {
+                    w = tex.Width;
+                    h = tex.Height;
+                    pixels = new uint[w * h];
+                    tex.GetData(pixels);
+                }
+            }
+            Premultiply(pixels);
+            Texture2D result = new Texture2D(theDevice, w, h, false, SurfaceFormat.Color);
+            result.SetData(pixels);
+            return result;
+        }
+
+        /// <summary>
         /// Loads an atlas page and copies each entry's edge pixels one texel outward into the free gap
         /// around it. Filtering at an entry's edge then reads its own edge instead of the transparent
         /// gap, as it would on a standalone image with clamped addressing; without this, scaling to a

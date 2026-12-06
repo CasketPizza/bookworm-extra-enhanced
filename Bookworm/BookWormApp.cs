@@ -169,6 +169,13 @@ namespace Sexy
             {
                 UpdateChecker.Start();
             }
+            // Port addition: the latest More Games catalog, fetched into the save folder in the background (not on
+            // scripted debug runs, which should see the packaged one).
+            mMoreGames = new MoreGamesContent(applicationStoragePath);
+            if (Environment.GetEnvironmentVariable("SEXY_DEBUG_SCRIPT") == null)
+            {
+                _ = mMoreGames.StartAsync();
+            }
             mResourceManager.ParseResourcesFile(aManifest);
             // The original also creates two helpers here (0xdd0, FUN_000232cc), not ported yet.
             mPersonalBests = new PersonalBests(this);
@@ -463,6 +470,9 @@ namespace Sexy
         /// </summary>
         public bool mCheckForUpdates = true;
 
+        /// <summary>Port addition: the More Games catalog downloaded into the save folder (MoreGamesContent).</summary>
+        public MoreGamesContent mMoreGames;
+
         /// <summary>
         /// Port addition (the extra options, "Submit by Dragging", the PC version's name for it): a touch that
         /// drags across tiles (from any tile, new or already in the word) submits the word when let go, if it is valid (else nothing happens,
@@ -518,6 +528,12 @@ namespace Sexy
             if (UpdateChecker.HasUpdate)
             {
                 CheckUpdatePrompt();
+            }
+            // Port addition: a More Games catalog downloaded since loading replaces the screen's rows while it is
+            // away (not in its state 8, nothing moving).
+            if (mLoadingDone && mInterfaceState != 8 && mInterfaceLock == 0 && mScreens[SCREEN_MORE_GAMES] is MoreGamesWidget aMoreGames)
+            {
+                aMoreGames.RefreshDownloadedContent();
             }
         }
 
@@ -870,6 +886,7 @@ namespace Sexy
                 {
                     SaveProgress();
                 }
+                mMoreGames?.Dispose();
             }
             base.Shutdown();
         }

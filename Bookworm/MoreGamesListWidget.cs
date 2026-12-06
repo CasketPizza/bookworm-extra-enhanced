@@ -79,6 +79,18 @@ namespace Sexy
             Resize(0, 0, aWidth, y + aHeight);
         }
 
+        /// <summary>Port: drops the rows and their banners (a newer downloaded catalog replaces them).</summary>
+        public void ClearRows()
+        {
+            foreach (Row aRow in mRows)
+            {
+                aRow.mImage?.Dispose();
+            }
+            mRows.Clear();
+            mPressed = -1;
+            Resize(0, 0, mTrayImage.mWidth * mScale, 0);
+        }
+
         /// <summary>Port: sets the scale and lays the rows out again.</summary>
         public void SetScale(int theScale)
         {
