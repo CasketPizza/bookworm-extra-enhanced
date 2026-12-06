@@ -7,6 +7,6 @@
     <!-- Never glob generated files into the build. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
     <!-- The port's own version (Bookworm Enhanced). -->
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
   </PropertyGroup>
 </Project>
