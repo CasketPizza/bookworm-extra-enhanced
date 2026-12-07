@@ -10,24 +10,32 @@ The original Bookworm word list is still available with this setting off.
 
 **Expanded Definitions** works with either word list. The app reads the
 UTF-8 definitions and byte offsets in `english_definitions.dat` and `.idx`
-on demand. Definitions come primarily from [Open English WordNet 2025+](https://en-word.net/downloads),
-with [Webster's Revised Unabridged Dictionary (1913)](https://www.gutenberg.org/ebooks/29765)
-as a fallback and a small set of edited explanations. Princeton WordNet's
-sense frequencies help select everyday meanings. Wiktionary helps verify
-English words and link inflections and variants to their base words; its
-definition text is not displayed. A missing definition does not make an
-otherwise valid English word unplayable.
+on demand. The generator uses everyday senses from
+[Simple English Wiktionary](https://simple.wiktionary.org/) and cross-checks
+them against [Open English WordNet 2025+](https://en-word.net/downloads)
+and Princeton's Core WordNet and corpus sense counts. It prefers
+general-use meanings over specialized, dialectal, and obsolete senses.
+English Wiktionary fills gaps in modern coverage, and
+[Webster's Revised Unabridged Dictionary (1913)](https://www.gutenberg.org/ebooks/29765)
+is a historical fallback. Documented inflections and variants can use
+the meaning of their base word. The word lists are unchanged. The
+original Bookworm definitions remain available with this setting off.
 
-## Rebuilding the English data
+## Rebuilding expanded definitions
 
-Download [dictionary-en.json](https://gitlab.com/tdulcet/compact-dictionary/-/raw/main/wiktionary/dictionary-en.json),
-[enable2k.txt.gz](https://raw.githubusercontent.com/BartMassey/wordlists/main/enable2k.txt.gz),
+Download the [English Wiktionary extract](https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl.gz)
+as `full-wiktionary-en.jsonl.gz`, the
+[Simple English Wiktionary extract](https://kaikki.org/simplewiktionary/raw-wiktextract-data.jsonl.gz)
+as `simplewiktionary.jsonl.gz`,
 [wordnet.zip](https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/wordnet.zip),
-and [dictionary.jsonl.gz](https://raw.githubusercontent.com/CloudBytes-Academy/English-Dictionary-Open-Source/main/v2/dictionary.jsonl.gz).
+[core-wordnet.txt](https://wordnetcode.princeton.edu/standoff-files/core-wordnet.txt),
+[dictionary.jsonl.gz](https://raw.githubusercontent.com/CloudBytes-Academy/English-Dictionary-Open-Source/main/v2/dictionary.jsonl.gz),
+and the [archived compact extract](https://gitlab.com/tdulcet/compact-dictionary/-/raw/main/wiktionary/dictionary-en.json)
+as `dictionary-en.json`.
 From the repository root:
 
 ```text
-python tools/build_2026_lexicon.py dictionary-en.json enable2k.txt.gz wordnet.zip dictionary.jsonl.gz
+python tools/build_2026_lexicon.py full-wiktionary-en.jsonl.gz wordnet.zip dictionary.jsonl.gz simplewiktionary.jsonl.gz core-wordnet.txt dictionary-en.json
 ```
 
 See the [ENABLE 2K release notice](https://github.com/BartMassey/wordlists/blob/main/README-enable2k.txt)
@@ -35,6 +43,12 @@ for its public-domain dedication. The additions were checked against
 [Merriam-Webster's Scrabble Word Finder](https://scrabble.merriam.com/),
 which also serves as a reference for edited explanations of modern words
 such as *selfie*, *deepfake*, and *chatbot*. The edited glosses are paraphrases.
+Edited senses for specialized and historical terms draw on Merriam-Webster's
+entries for [*blazon*](https://www.merriam-webster.com/dictionary/blazon),
+[*fluid extract*](https://www.merriam-webster.com/dictionary/fluidextract),
+[*matins*](https://www.merriam-webster.com/dictionary/matins), and
+[*seely*](https://www.merriam-webster.com/dictionary/seely). The power unit
+*megawatt* follows the SI definition of *mega* as one million.
 
 Webster's 1913 data comes from Project Gutenberg via the Online Plain Text
 English Dictionary (OPTED), the SourceForge MySQL English Dictionary, and
@@ -51,13 +65,19 @@ Citation: John P. McCrae, Alexandre Rademaker, Francis Bond, Ewa Rudnicka,
 and Christiane Fellbaum (2019), [English WordNet 2019 – An Open-Source
 WordNet for English](https://aclanthology.org/2019.gwc-1.31/).
 
-English Wiktionary content is available under the
-[Creative Commons Attribution-ShareAlike 3.0 Unported License](https://creativecommons.org/licenses/by-sa/3.0/)
-and the [GNU Free Documentation License](https://www.gnu.org/licenses/fdl-1.3.html).
-Wiktionary contributors are the authors; the
-[compact-dictionaries project](https://github.com/tdulcet/compact-dictionaries)
-preprocesses the data. Entry revision histories are available through
-the corresponding headwords on [English Wiktionary](https://en.wiktionary.org/).
+English and Simple English Wiktionary extracts are from [Kaikki.org](https://kaikki.org/),
+via Tatu Ylönen's [Wiktextract](https://aclanthology.org/2022.lrec-1.140/).
+An older snapshot from [compact-dictionaries](https://github.com/tdulcet/compact-dictionaries)
+supplies entries missing from the current extract.
+The corresponding headword or base-word pages on [English Wiktionary](https://en.wiktionary.org/)
+and [Simple English Wiktionary](https://simple.wiktionary.org/) provide entry
+histories and attribution to the Wiktionary contributors. The Wiktionary-derived
+text in the generated definitions is licensed under
+[Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+Princeton's [Core WordNet](https://wordnetcode.princeton.edu/standoff-files/core-wordnet.txt)
+is described in Jordan Boyd-Graber, Christiane Fellbaum, Daniel Osherson,
+and Robert Schapire (2006), *Adding Dense, Weighted Connections to WordNet*.
 
 ## Open English WordNet / WordNet 3.1 notice
 

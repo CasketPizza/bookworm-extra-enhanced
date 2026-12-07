@@ -10,7 +10,7 @@
     <ApplicationId>com.casketpizza.bookwormextraenhanced</ApplicationId>
     <ApplicationTitle>Bookworm Extra Enhanced</ApplicationTitle>
     <!-- Android version code for the fork's current public build. -->
-    <ApplicationVersion>20</ApplicationVersion>
+    <ApplicationVersion>21</ApplicationVersion>
     <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
     <!-- The activity is declared in this template (portrait; the game turns it to landscape where allowed). -->
     <AndroidManifest>AndroidManifest.xml</AndroidManifest>
