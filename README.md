@@ -28,7 +28,9 @@ for the original project's builds on other platforms.
 
 See the [dictionary sources and build instructions](Bookworm/Content/dict/README.md).
 To build the Android project from source, use `dotnet build Bookworm.Android -c Release`
-with the .NET 10 Android workload and Android SDK 36 installed.
+with the stable .NET 10 Android workload and Android SDK 36 installed. The
+.NET 10 RC 2 Android workload has a [native crypto bug](https://github.com/dotnet/android/issues/10579)
+that can crash multi-architecture release builds.
 
 ## About the upstream project
 

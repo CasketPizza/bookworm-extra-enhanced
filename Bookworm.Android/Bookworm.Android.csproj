@@ -24,10 +24,11 @@
     <JavaSdkDirectory Condition="'$(JavaSdkDirectory)' == '' And Exists('C:\Program Files\Java\jdk-21')">C:\Program Files\Java\jdk-21</JavaSdkDirectory>
     <AndroidSdkDirectory Condition="'$(AndroidSdkDirectory)' == '' And Exists('$(LOCALAPPDATA)\Android\Sdk')">$(LOCALAPPDATA)\Android\Sdk</AndroidSdkDirectory>
   </PropertyGroup>
-  <!-- Partial trimming keeps the game's own assemblies whole. With the current Android workload,
-       full AOT fails during native cryptography initialization on Android 16. -->
+  <!-- Release: compile everything ahead of time (Debug runs managed code slowly, e.g. the image loading
+       loops). AOT requires trimming; partial mode plus the roots below keeps the game's own assemblies
+       whole and only trims framework libraries marked trimmable. -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
-    <RunAOTCompilation>false</RunAOTCompilation>
+    <RunAOTCompilation>true</RunAOTCompilation>
     <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
     <PublishTrimmed>true</PublishTrimmed>
     <TrimMode>partial</TrimMode>
