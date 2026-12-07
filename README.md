@@ -2,9 +2,35 @@
   <img alt="Bookworm Enhanced logo" src="./logo.png" width="350"/>
 </p>
 
-# Bookworm Enhanced
+# Bookworm Extra Enhanced
 
-By aidrum and TheAwesomeBlue
+An Android-focused fork of [Bookworm Enhanced](https://github.com/aidrum/bookworm-enhanced)
+by aidrum and TheAwesomeBlue.
+
+## Download
+
+**[Download the signed Android APK](../../releases/latest/download/Bookworm-Extra-Enhanced-android.apk)**
+for Android 6.0 or later (armv7, arm64, and x64). The fork installs alongside
+Bookworm Enhanced and has separate saves. See the [fork releases](../../releases)
+for changes and the [upstream releases](https://github.com/aidrum/bookworm-enhanced/releases)
+for the original project's builds on other platforms.
+
+## What's new in this fork
+
+- **Fullscreen** on Android hides the system bars. Turn it off to keep the
+  status and navigation bars visible in curtain red, with the game fitted
+  between them.
+- **Word Game List** in More Options uses an English, Scrabble-style
+  vocabulary. **Expanded Definitions** is independent and uses Open English
+  WordNet and Webster's, with meanings for inflections rather than entries
+  such as “plural of …”. Turn either option off to use the original data.
+- Music buffering runs on the game thread to avoid an audio queue race.
+
+See the [dictionary sources and build instructions](Bookworm/Content/dict/README.md).
+To build the Android project from source, use `dotnet build Bookworm.Android -c Release`
+with the .NET 10 Android workload and Android SDK 36 installed.
+
+## About the upstream project
 
 Bookworm Enhanced is a Bookworm iOS decompilation ported to MonoGame, available for Android, iOS, Windows, macOS and Linux. It features the entire original game in English, plus a new Spanish translation based on the PC version. Also includes landscape support for a completely modernized PC Bookworm experience!
 
@@ -19,20 +45,6 @@ While it was vibecoded, it has been tested properly and all modes should be play
 ## Why was this made?
 
 This was made due to the Bookworm iOS release never having released on Android, but it has been enhanced to be a nice experience on computers too. This version also has ultrawide support on both landscape and portrait.
-
-## Download
-
-The latest release for each platform. Newer automatic builds are on the [Releases](../../releases) page as pre-releases.
-
-| Platform | Link | Notes |
-|---|---|---|
-| Android | [Download](../../releases/latest/download/Bookworm-android.apk) | Android 6.0 or later. |
-| iOS / iPadOS | [Download](../../releases/latest/download/Bookworm-unsigned.ipa) | iOS 15 or later. Install with AltStore, SideStore, Sideloadly or TrollStore, or add the [AltStore / SideStore source](https://aidrum.github.io/bookworm-enhanced/ios/) to get updates. |
-| Windows (x64) | [Download](../../releases/latest/download/Bookworm-windows-x64.zip) | Extract, then run `Bookworm.exe`. |
-| macOS (Apple Silicon) | [Download](../../releases/latest/download/Bookworm-macOS-osx-arm64.zip) | The first time, right-click the app and choose **Open**. |
-| macOS (Intel) | [Download](../../releases/latest/download/Bookworm-macOS-osx-x64.zip) | The first time, right-click the app and choose **Open**. |
-| Linux (x64, AppImage) | [Download](../../releases/latest/download/Bookworm-x86_64.AppImage) | Make it executable, then run it. |
-| Linux (x64, .tar.gz) | [Download](../../releases/latest/download/Bookworm-linux-x64.tar.gz) | Extract, then run `Bookworm`. |
 
 Also check out the sibling project: [Peggle Enhanced](https://github.com/aidrum/peggle-enhanced/)!
 

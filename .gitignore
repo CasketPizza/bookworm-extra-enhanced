@@ -7,6 +7,7 @@ obj/
 *.user
 /app-icons
 /distribution/out/
-/tools
+/tools/*
+!/tools/build_2026_lexicon.py
 .idea/
 /Bookworm.Android/signing.local.props

@@ -18,7 +18,7 @@ namespace Bookworm.Android
     [Register("bookworm.android.GameActivity")]
     public class GameActivity : Microsoft.Xna.Framework.AndroidGameActivity, ISensorEventListener
     {
-        private Sexy.Main mGame;
+        private GameSurfaceLayout mSurfaceLayout;
 
         private SensorManager mSensorManager;
 
@@ -32,21 +32,33 @@ namespace Bookworm.Android
 
         private const double STANDARD_GRAVITY = 9.80665;
 
+        // The dark red of the curtain near the top edge of the game.
+        private static readonly Color CurtainBarColor = Color.Rgb(93, 0, 0);
+
         protected override void OnCreate(Bundle bundle)
         {
             base.OnCreate(bundle);
             Window.AddFlags(WindowManagerFlags.KeepScreenOn);
+            if (!OperatingSystem.IsAndroidVersionAtLeast(35))
+            {
+                // Older Android versions can paint the system bars themselves.
+                Window.SetStatusBarColor(CurtainBarColor);
+                Window.SetNavigationBarColor(CurtainBarColor);
+            }
             // Let the game draw around the camera cutout too (the notch shows over it); by default the window
             // (and so the game's surface) stops short of it, leaving a black band.
-            if (Build.VERSION.SdkInt >= BuildVersionCodes.R)
+            if (OperatingSystem.IsAndroidVersionAtLeast(30))
             {
                 Window.Attributes.LayoutInDisplayCutoutMode = LayoutInDisplayCutoutMode.Always;
             }
-            else if (Build.VERSION.SdkInt >= BuildVersionCodes.P)
+            else if (OperatingSystem.IsAndroidVersionAtLeast(28))
             {
                 Window.Attributes.LayoutInDisplayCutoutMode = LayoutInDisplayCutoutMode.ShortEdges;
             }
             Window.Attributes = Window.Attributes;
+            Sexy.Main.AndroidFullscreen = GetSharedPreferences("bookworm", FileCreationMode.Private)
+                .GetBoolean("fullscreen", true);
+            Sexy.Main.AndroidFullscreenChanged = SetFullscreen;
 
             // The game data is read straight from the APK's assets; resolved paths are then the asset
             // paths ("Content/...").
@@ -91,17 +103,28 @@ namespace Bookworm.Android
             mAccelerometer = mSensorManager?.GetDefaultSensor(SensorType.Accelerometer);
             // The kept texture set is read before the layout is chosen (Main's constructor).
             Sexy.Constants.StorageDir = saveDir;
-            mGame = new Sexy.Main();
-            mGame.applicationStoragePath = saveDir;
-            View view = (View)mGame.Services.GetService(typeof(View));
-            SetContentView(view);
-            HideSystemUi();
+            var game = new Sexy.Main();
+            game.applicationStoragePath = saveDir;
+            View view = (View)game.Services.GetService(typeof(View));
+            game.AndroidSurfaceSize = () => new Microsoft.Xna.Framework.Point(view.Width, view.Height);
+            mSurfaceLayout = new GameSurfaceLayout(this);
+            mSurfaceLayout.AddView(view, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
+            SetContentView(mSurfaceLayout);
+            // Android 15+ can use the window background to tint the three-button navigation bar.
+            Window.SetBackgroundDrawable(new global::Android.Graphics.Drawables.ColorDrawable(CurtainBarColor));
+            if (OperatingSystem.IsAndroidVersionAtLeast(29))
+            {
+                // Apply after the window decor has loaded its theme. The dark red already provides contrast.
+                Window.NavigationBarContrastEnforced = false;
+            }
+            ApplySystemBarMode();
             // The back button goes to the game instead of closing the activity.
             if (Build.VERSION.SdkInt >= BuildVersionCodes.Tiramisu)
             {
                 OnBackInvokedDispatcher.RegisterOnBackInvokedCallback(0, new BackCallback());
             }
-            mGame.Run();
+            game.Run();
         }
 
 #pragma warning disable CA1422, CS0672
@@ -181,6 +204,7 @@ namespace Bookworm.Android
         protected override void OnResume()
         {
             base.OnResume();
+            ApplySystemBarMode();
             if (mAccelerometer != null)
             {
                 mSensorManager.RegisterListener(this, mAccelerometer, SensorDelay.Game);
@@ -229,27 +253,8 @@ namespace Bookworm.Android
             base.OnWindowFocusChanged(hasFocus);
             if (hasFocus)
             {
-                HideSystemUi();
-                UpdateSafeInsetTop();
+                ApplySystemBarMode();
             }
-        }
-
-        public override void OnConfigurationChanged(global::Android.Content.Res.Configuration newConfig)
-        {
-            base.OnConfigurationChanged(newConfig);
-            // Turned: the notch is at another edge now.
-            Window?.DecorView?.Post(UpdateSafeInsetTop);
-        }
-
-        /// <summary>How far the camera cutout reaches down from the top as the device is held (Sexy.Main.SafeInsetTop).</summary>
-        private void UpdateSafeInsetTop()
-        {
-            if (Build.VERSION.SdkInt < BuildVersionCodes.P)
-            {
-                return;
-            }
-            DisplayCutout aCutout = Window?.DecorView?.RootWindowInsets?.DisplayCutout;
-            Sexy.Main.SafeInsetTop = aCutout?.SafeInsetTop ?? 0;
         }
 
         /// <summary>
@@ -290,47 +295,122 @@ namespace Bookworm.Android
         }
 
         /// <summary>
-        /// The whole display as it is held now, cutout included (the system bars are hidden while playing). Its
-        /// shape picks the layout; turning the device lays the game out again (Main.OnResize).
+        /// Initial size for choosing the layout before Android measures the game surface.
         /// </summary>
         private Microsoft.Xna.Framework.Point GetScreenSize()
         {
-            if (Build.VERSION.SdkInt >= BuildVersionCodes.R)
+            if (OperatingSystem.IsAndroidVersionAtLeast(30))
             {
-                var bounds = WindowManager.MaximumWindowMetrics.Bounds;
-                return new Microsoft.Xna.Framework.Point(bounds.Width(), bounds.Height());
+                var currentMetrics = WindowManager.CurrentWindowMetrics;
+                var bounds = currentMetrics.Bounds;
+                if (Sexy.Main.AndroidFullscreen)
+                {
+                    return new Microsoft.Xna.Framework.Point(bounds.Width(), bounds.Height());
+                }
+                var insets = currentMetrics.WindowInsets.GetInsetsIgnoringVisibility(
+                    WindowInsets.Type.SystemBars() | WindowInsets.Type.DisplayCutout());
+                return new Microsoft.Xna.Framework.Point(
+                    System.Math.Max(1, bounds.Width() - insets.Left - insets.Right),
+                    System.Math.Max(1, bounds.Height() - insets.Top - insets.Bottom));
             }
-#pragma warning disable CA1422
             var metrics = new global::Android.Util.DisplayMetrics();
-            WindowManager.DefaultDisplay.GetRealMetrics(metrics);
+#pragma warning disable CA1422
+            if (Sexy.Main.AndroidFullscreen)
+            {
+                WindowManager.DefaultDisplay.GetRealMetrics(metrics);
+            }
+            else
+            {
+                WindowManager.DefaultDisplay.GetMetrics(metrics);
+            }
 #pragma warning restore CA1422
             return new Microsoft.Xna.Framework.Point(metrics.WidthPixels, metrics.HeightPixels);
         }
 
-        private void HideSystemUi()
+        private void ApplySystemBarMode()
         {
-            // The insets controller needs the window's DecorView; only call this after SetContentView.
-            if (Window.DecorView == null)
+            // MonoGame sets a legacy fullscreen flag on resume. The activity controls both bars.
+            Window.ClearFlags(WindowManagerFlags.Fullscreen | WindowManagerFlags.ForceNotFullscreen);
+            bool fullscreen = Sexy.Main.AndroidFullscreen;
+            if (OperatingSystem.IsAndroidVersionAtLeast(30))
             {
-                return;
-            }
-            if (Build.VERSION.SdkInt >= BuildVersionCodes.R)
-            {
+#pragma warning disable CA1422 // API 35+ enforces edge-to-edge; older versions need it enabled here.
                 Window.SetDecorFitsSystemWindows(false);
+#pragma warning restore CA1422
                 IWindowInsetsController controller = Window.InsetsController;
                 if (controller != null)
                 {
-                    controller.Hide(WindowInsets.Type.SystemBars());
-                    controller.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
+                    if (fullscreen)
+                    {
+                        controller.Hide(WindowInsets.Type.SystemBars());
+                        controller.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
+                    }
+                    else
+                    {
+                        // Keep the icons light over the curtain-colored inset areas.
+                        controller.SetSystemBarsAppearance((int)WindowInsetsControllerAppearance.None,
+                            (int)(WindowInsetsControllerAppearance.LightStatusBars |
+                                WindowInsetsControllerAppearance.LightNavigationBars));
+                        controller.Show(WindowInsets.Type.SystemBars());
+                    }
                 }
             }
             else
             {
 #pragma warning disable CA1422
-                Window.DecorView.SystemUiVisibility = (StatusBarVisibility)(SystemUiFlags.LayoutStable |
-                    SystemUiFlags.LayoutHideNavigation | SystemUiFlags.LayoutFullscreen | SystemUiFlags.HideNavigation |
-                    SystemUiFlags.Fullscreen | SystemUiFlags.ImmersiveSticky);
+                Window.DecorView.SystemUiFlags = fullscreen
+                    ? SystemUiFlags.LayoutStable | SystemUiFlags.LayoutHideNavigation |
+                        SystemUiFlags.LayoutFullscreen | SystemUiFlags.HideNavigation | SystemUiFlags.Fullscreen |
+                        SystemUiFlags.ImmersiveSticky
+                    : SystemUiFlags.Visible;
 #pragma warning restore CA1422
+            }
+            mSurfaceLayout.ApplyGameInsets(mSurfaceLayout.RootWindowInsets);
+            mSurfaceLayout.RequestApplyInsets();
+        }
+
+        private void SetFullscreen(bool theFullscreen)
+        {
+            RunOnUiThread(() =>
+            {
+                Sexy.Main.AndroidFullscreen = theFullscreen;
+                GetSharedPreferences("bookworm", FileCreationMode.Private).Edit()
+                    .PutBoolean("fullscreen", theFullscreen).Apply();
+                ApplySystemBarMode();
+            });
+        }
+
+        private sealed class GameSurfaceLayout : FrameLayout
+        {
+            public GameSurfaceLayout(Context context) : base(context)
+            {
+            }
+
+            public override WindowInsets OnApplyWindowInsets(WindowInsets insets)
+            {
+                ApplyGameInsets(insets);
+                return base.OnApplyWindowInsets(insets);
+            }
+
+            public void ApplyGameInsets(WindowInsets insets)
+            {
+                bool fullscreen = Sexy.Main.AndroidFullscreen;
+                if (OperatingSystem.IsAndroidVersionAtLeast(30))
+                {
+                    // Reserve the same space even while the bars animate or briefly change visibility.
+                    var reserved = fullscreen ? global::Android.Graphics.Insets.None
+                        : insets?.GetInsetsIgnoringVisibility(
+                            WindowInsets.Type.SystemBars() | WindowInsets.Type.DisplayCutout());
+                    if (reserved != null)
+                    {
+                        SetPadding(reserved.Left, reserved.Top, reserved.Right, reserved.Bottom);
+                    }
+                }
+
+                // In fullscreen only, the Help title needs to avoid the notch inside the surface.
+                Sexy.Main.SafeInsetTop = fullscreen && OperatingSystem.IsAndroidVersionAtLeast(28)
+                    ? insets?.DisplayCutout?.SafeInsetTop ?? 0
+                    : 0;
             }
         }
     }

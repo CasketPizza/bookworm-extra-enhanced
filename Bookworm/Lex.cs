@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 
 namespace Sexy
@@ -101,10 +102,8 @@ namespace Sexy
         /// <summary>His opacity, below 255 while fading (0xf4).</summary>
         public int mAlpha = 0xff;
 
-        /// <summary>What he will say once the word balloon is free (0xf8, 0xfc).</summary>
-        public string mPendingSpeech = "";
-
-        public string mPendingSpeech2 = "";
+        /// <summary>Definitions waiting for Lex's word balloon to become free.</summary>
+        private readonly Queue<(string Speech, string Word)> mSpeechQueue = new Queue<(string, string)>();
 
         public Lex(BookWormApp theApp) : base(theApp)
         {
@@ -191,8 +190,10 @@ namespace Sexy
         /// <summary>FUN_0001f180: something to say once the word balloon is free.</summary>
         public void SetPendingSpeech(string theSpeech, string theSpeech2)
         {
-            mPendingSpeech = theSpeech;
-            mPendingSpeech2 = theSpeech2;
+            if (!string.IsNullOrEmpty(theSpeech))
+            {
+                mSpeechQueue.Enqueue((theSpeech, theSpeech2));
+            }
         }
 
         /// <summary>
@@ -486,11 +487,10 @@ namespace Sexy
             {
                 PlayAnim(gRandom.Next() % 2 + 0x1a, false);
             }
-            if (mPendingSpeech.Length != 0 && mApp.mWordBalloon.IsFree())
+            if (mSpeechQueue.Count > 0 && mApp.mWordBalloon.IsFree())
             {
-                mApp.mWordBalloon.ShowDefinition(mPendingSpeech2, mPendingSpeech);
-                mPendingSpeech = "";
-                mPendingSpeech2 = "";
+                (string aSpeech, string aWord) = mSpeechQueue.Dequeue();
+                mApp.mWordBalloon.ShowDefinition(aWord, aSpeech);
             }
         }
 

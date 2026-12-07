@@ -1,5 +1,4 @@
 using System;
-using System.Threading;
 using Microsoft.Xna.Framework.Audio;
 using NVorbis;
 
@@ -7,8 +6,8 @@ namespace Sexy
 {
     /// <summary>
     /// Music player implementation on top of NVorbis and DynamicSoundEffectInstance.
-    /// Uses a dedicated background thread for decoding and buffer submission so music 
-    /// continues playing seamlessly even if the main game thread freezes during screen transitions.
+    /// Refills from MonoGame's BufferNeeded callback on the game thread. OpenAL's managed
+    /// buffer queue is also drained on that thread and cannot be accessed concurrently.
     /// </summary>
     public class VorbisMusicPlayer : MusicPlayer, IDisposable
     {
@@ -84,29 +83,8 @@ namespace Sexy
         }
 
         private const int TARGET_BUFFER_COUNT = 8; // ~750ms of queued audio headroom
-        private readonly object mLock = new object();
-        private readonly AutoResetEvent mWakeEvent = new AutoResetEvent(false);
-        private readonly Thread mStreamingThread;
-        private volatile bool mIsRunning = true;
-
         private VorbisTrack mCurrent;
         private float mVolume = 1f;
-
-        public VorbisMusicPlayer()
-        {
-            mStreamingThread = new Thread(StreamingThreadProc)
-            {
-                IsBackground = true,
-                Name = "VorbisAudioStreamingThread",
-                Priority = ThreadPriority.Highest
-            };
-            mStreamingThread.Start();
-        }
-
-        ~VorbisMusicPlayer()
-        {
-            Dispose(false);
-        }
 
         public void Dispose()
         {
@@ -116,42 +94,7 @@ namespace Sexy
 
         protected virtual void Dispose(bool disposing)
         {
-            mIsRunning = false;
-            mWakeEvent.Set();
             Stop();
-        }
-
-        /// <summary>
-        /// Dedicated background streaming loop running independently of the game thread.
-        /// </summary>
-        private void StreamingThreadProc()
-        {
-            while (mIsRunning)
-            {
-                try
-                {
-                    mWakeEvent.WaitOne(10);
-                    if (!mIsRunning)
-                    {
-                        break;
-                    }
-
-                    lock (mLock)
-                    {
-                        if (mCurrent != null && mCurrent.EnsureLoaded())
-                        {
-                            if (mCurrent.Instance != null && !mCurrent.Instance.IsDisposed && mCurrent.Instance.State == SoundState.Playing)
-                            {
-                                FillBuffers(mCurrent, TARGET_BUFFER_COUNT);
-                            }
-                        }
-                    }
-                }
-                catch (Exception e)
-                {
-                    Debug.OutputDebug("Vorbis audio thread error: " + e.Message);
-                }
-            }
         }
 
         public override object Open(string theFullPath)
@@ -173,10 +116,7 @@ namespace Sexy
         {
             if (theTrack is VorbisTrack track)
             {
-                lock (mLock)
-                {
-                    track.EnsureLoaded();
-                }
+                track.EnsureLoaded();
             }
         }
 
@@ -202,55 +142,52 @@ namespace Sexy
                 return;
             }
 
-            lock (mLock)
+            if (mCurrent != null && mCurrent != track)
             {
-                if (mCurrent != null && mCurrent != track)
-                {
-                    Stop();
-                }
-
-                if (!track.EnsureLoaded())
-                {
-                    return;
-                }
-
-                mCurrent = track;
-                track.Loop = loop;
-                track.Instance.Pitch = 0f;
-                track.Finished = false;
-                SeekToStart(track.Reader);
-
-                if (track.Instance.State != SoundState.Stopped)
-                {
-                    track.Instance.Stop();
-                }
-
-                track.Instance.BufferNeeded -= OnBufferNeeded;
-                track.Instance.BufferNeeded += OnBufferNeeded;
-
-                // Pre-fill initial buffers
-                FillBuffers(track, TARGET_BUFFER_COUNT);
-
-                track.Instance.Volume = mVolume;
-                track.Instance.Play();
-
-                mWakeEvent.Set();
+                Stop();
             }
+
+            if (!track.EnsureLoaded())
+            {
+                return;
+            }
+
+            mCurrent = track;
+            track.Loop = loop;
+            track.Instance.Pitch = 0f;
+            track.Finished = false;
+            SeekToStart(track.Reader);
+
+            if (track.Instance.State != SoundState.Stopped)
+            {
+                track.Instance.Stop();
+            }
+
+            track.Instance.BufferNeeded -= OnBufferNeeded;
+            track.Instance.BufferNeeded += OnBufferNeeded;
+
+            FillBuffers(track);
+            track.Instance.Volume = mVolume;
+            track.Instance.Play();
         }
 
         private void OnBufferNeeded(object sender, EventArgs e)
         {
-            mWakeEvent.Set();
+            VorbisTrack track = mCurrent;
+            if (track != null && ReferenceEquals(sender, track.Instance))
+            {
+                FillBuffers(track);
+            }
         }
 
-        private void FillBuffers(VorbisTrack track, int targetCount)
+        private static void FillBuffers(VorbisTrack track)
         {
             if (track.Instance == null || track.Instance.IsDisposed || track.Reader == null)
             {
                 return;
             }
 
-            while (track.Instance.PendingBufferCount < targetCount && !track.Finished)
+            while (track.Instance.PendingBufferCount < TARGET_BUFFER_COUNT && !track.Finished)
             {
                 int totalRead = 0;
                 while (totalRead < track.FloatBuffer.Length)
@@ -298,91 +235,63 @@ namespace Sexy
 
         public override void Stop()
         {
-            lock (mLock)
+            if (mCurrent == null)
             {
-                if (mCurrent != null)
-                {
-                    if (mCurrent.Instance != null && !mCurrent.Instance.IsDisposed)
-                    {
-                        mCurrent.Instance.BufferNeeded -= OnBufferNeeded;
-                        mCurrent.Instance.Stop();
-                    }
-                    if (mCurrent.Reader != null)
-                    {
-                        SeekToStart(mCurrent.Reader);
-                    }
-                    mCurrent = null;
-                }
+                return;
             }
+            if (mCurrent.Instance != null && !mCurrent.Instance.IsDisposed)
+            {
+                mCurrent.Instance.BufferNeeded -= OnBufferNeeded;
+                mCurrent.Instance.Stop();
+            }
+            SeekToStart(mCurrent.Reader);
+            mCurrent = null;
         }
 
         public override void Pause()
         {
-            lock (mLock)
+            if (mCurrent?.Instance != null && !mCurrent.Instance.IsDisposed && mCurrent.Instance.State == SoundState.Playing)
             {
-                if (mCurrent?.Instance != null && !mCurrent.Instance.IsDisposed && mCurrent.Instance.State == SoundState.Playing)
-                {
-                    mCurrent.Instance.Pause();
-                }
+                mCurrent.Instance.Pause();
             }
         }
 
         public override void Resume()
         {
-            lock (mLock)
+            if (mCurrent?.Instance != null && !mCurrent.Instance.IsDisposed && mCurrent.Instance.State == SoundState.Paused)
             {
-                if (mCurrent?.Instance != null && !mCurrent.Instance.IsDisposed && mCurrent.Instance.State == SoundState.Paused)
-                {
-                    mCurrent.Instance.Resume();
-                    mWakeEvent.Set();
-                }
+                mCurrent.Instance.Resume();
             }
         }
 
         public override void SetVolume(float theVolume)
         {
-            lock (mLock)
+            mVolume = Math.Clamp(theVolume, 0f, 1f);
+            if (mCurrent?.Instance != null && !mCurrent.Instance.IsDisposed)
             {
-                mVolume = Math.Clamp(theVolume, 0f, 1f);
-                if (mCurrent?.Instance != null && !mCurrent.Instance.IsDisposed)
-                {
-                    mCurrent.Instance.Volume = mVolume;
-                }
+                mCurrent.Instance.Volume = mVolume;
             }
         }
 
         public override bool IsStopped()
         {
-            lock (mLock)
+            if (mCurrent?.Instance == null || mCurrent.Instance.IsDisposed)
             {
-                if (mCurrent == null)
-                {
-                    return true;
-                }
-                if (mCurrent.Instance == null || mCurrent.Instance.IsDisposed)
-                {
-                    return true;
-                }
-                 if (mCurrent.Instance.PendingBufferCount != 0)
-                {
-                    return false;
-                }
-                return mCurrent.Finished || mCurrent.Instance.State == SoundState.Stopped;
+                return true;
             }
+            return mCurrent.Instance.PendingBufferCount == 0 &&
+                (mCurrent.Finished || mCurrent.Instance.State == SoundState.Stopped);
         }
 
         public override void Close(object theTrack)
         {
             if (theTrack is VorbisTrack track)
             {
-                lock (mLock)
+                if (mCurrent == track)
                 {
-                    if (mCurrent == track)
-                    {
-                        Stop();
-                    }
-                    track.Dispose();
+                    Stop();
                 }
+                track.Dispose();
             }
         }
     }

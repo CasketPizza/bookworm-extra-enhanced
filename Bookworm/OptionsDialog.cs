@@ -40,6 +40,13 @@ namespace Sexy
         /// <summary>Port: the extra options' UI layout (a tap picks the next: Auto, iPhone, iPad).</summary>
         public const int LINK_LAYOUT = 11;
 
+        /// <summary>Android: show the status and navigation bars instead of immersive fullscreen.</summary>
+        public const int SWITCH_FULLSCREEN = 12;
+
+        public const int SWITCH_EXPANDED_WORDS = 13;
+
+        public const int SWITCH_EXPANDED_DEFINITIONS = 14;
+
         /// <summary>Port: the UI layout names (Constants.LAYOUT_MODE_*).</summary>
         private static readonly string[] LAYOUT_NAMES = { "Auto", "iPhone", "iPad" };
 
@@ -92,6 +99,18 @@ namespace Sexy
 
         public Switch mCheckForUpdatesSwitch;
 
+        public LabelWidget mFullscreenLabel;
+
+        public Switch mFullscreenSwitch;
+
+        public LabelWidget mExpandedWordsLabel;
+
+        public Switch mExpandedWordsSwitch;
+
+        public LabelWidget mExpandedDefinitionsLabel;
+
+        public Switch mExpandedDefinitionsSwitch;
+
         public LabelWidget mLayoutLabel;
 
         public BarButton mLayoutButton;
@@ -141,6 +160,12 @@ namespace Sexy
             mSubmitByDraggingSwitch = MakeSwitch(SWITCH_SUBMIT_BY_DRAGGING);
             mCheckForUpdatesLabel = MakeLabel("");
             mCheckForUpdatesSwitch = MakeSwitch(SWITCH_CHECK_FOR_UPDATES);
+            mFullscreenLabel = MakeLabel("");
+            mFullscreenSwitch = MakeSwitch(SWITCH_FULLSCREEN);
+            mExpandedWordsLabel = MakeLabel("");
+            mExpandedWordsSwitch = MakeSwitch(SWITCH_EXPANDED_WORDS);
+            mExpandedDefinitionsLabel = MakeLabel("");
+            mExpandedDefinitionsSwitch = MakeSwitch(SWITCH_EXPANDED_DEFINITIONS);
             mLayoutLabel = MakeLabel("");
             mLayoutButton = new BarButton(LINK_LAYOUT, this, theApp, AtlasResourceBase.IMAGE_GROUP1_20, AtlasResourceBase.IMAGE_GROUP1_22);
             mLayoutButton.SetFont(Res.FONT_ARIAL_LARGE);
@@ -175,8 +200,11 @@ namespace Sexy
             SetLabel(mLandscapeBooksLabel, "Landscape Books");
             SetLabel(mSubmitByDraggingLabel, "Submit by Dragging");
             SetLabel(mCheckForUpdatesLabel, "Check for Updates");
+            SetLabel(mFullscreenLabel, "Fullscreen");
+            SetLabel(mExpandedWordsLabel, "Word Game List");
+            SetLabel(mExpandedDefinitionsLabel, "Expanded Definitions");
             // Port: the switches' ON / OFF art is English; translated, their names are drawn as text.
-            foreach (Switch aSwitch in new[] { mHintsSwitch, mDefinitionsSwitch, mConfirmScrambleSwitch, mLandscapeBooksSwitch, mSubmitByDraggingSwitch, mCheckForUpdatesSwitch })
+            foreach (Switch aSwitch in new[] { mHintsSwitch, mDefinitionsSwitch, mConfirmScrambleSwitch, mLandscapeBooksSwitch, mSubmitByDraggingSwitch, mCheckForUpdatesSwitch, mFullscreenSwitch, mExpandedWordsSwitch, mExpandedDefinitionsSwitch })
             {
                 aSwitch.mOnText = Localization.IsTranslated ? SexyAppBase.Loc("ON") : null;
                 aSwitch.mOffText = Localization.IsTranslated ? SexyAppBase.Loc("OFF") : null;
@@ -299,6 +327,9 @@ namespace Sexy
             mLandscapeBooksSwitch.SetOn(mApp.mLandscapeBooks, false);
             mSubmitByDraggingSwitch.SetOn(mApp.mSubmitByDragging, false);
             mCheckForUpdatesSwitch.SetOn(mApp.mCheckForUpdates, false);
+            mFullscreenSwitch.SetOn(Main.AndroidFullscreen, false);
+            mExpandedWordsSwitch.SetOn(mApp.mExpandedWordList, false);
+            mExpandedDefinitionsSwitch.SetOn(mApp.mExpandedDefinitions, false);
             mHintsOnCount = 0;
             mExtraPage = false;
             SetTexts();
@@ -339,14 +370,21 @@ namespace Sexy
             mDefinitionsSwitch.SetVisible(aDefinitions);
             mDefinitionsLabel.SetVisible(aDefinitions);
             mConfirmScrambleSwitch.Layout(0x2200, aDefinitions ? mDefinitionsSwitch : mHintsSwitch, 0, aGap, 0, 0);
+            mFullscreenSwitch.Layout(0x2200, mConfirmScrambleSwitch, 0, aGap, 0, 0);
             mHintsLabel.Layout(0x200800, mHintsSwitch, -aPad, 0, 0, 0);
             mDefinitionsLabel.Layout(0x200800, mDefinitionsSwitch, -aPad, 0, 0, 0);
             mConfirmScrambleLabel.Layout(0x200800, mConfirmScrambleSwitch, -aPad, 0, 0, 0);
+            mFullscreenLabel.Layout(0x200800, mFullscreenSwitch, -aPad, 0, 0, 0);
+            mExpandedWordsLabel.Layout(0x200800, mExpandedWordsSwitch, -aPad, 0, 0, 0);
+            mExpandedDefinitionsLabel.Layout(0x200800, mExpandedDefinitionsSwitch, -aPad, 0, 0, 0);
             mSfxLabel.mJustifyH = 0;
             mMusicLabel.mJustifyH = 0;
             mHintsLabel.mJustifyH = 1;
             mDefinitionsLabel.mJustifyH = 1;
             mConfirmScrambleLabel.mJustifyH = 1;
+            mFullscreenLabel.mJustifyH = 1;
+            mExpandedWordsLabel.mJustifyH = 1;
+            mExpandedDefinitionsLabel.mJustifyH = 1;
             mVersionLabel.Layout(0xa000, this, -aRect.mWidth, 5 - aRect.mHeight, 0, 0);
             // Port: the language link at the bottom left, level with the version.
             mLanguageLink.Layout(0x9000, this, aRect.mX, 5 - aRect.mHeight, 0, 0);
@@ -367,7 +405,10 @@ namespace Sexy
             mSubmitByDraggingLabel.Layout(0x200800, mSubmitByDraggingSwitch, -aPad, 0, 0, 0);
             mCheckForUpdatesSwitch.Layout(0x2200, mSubmitByDraggingSwitch, 0, aGap, 0, 0);
             mCheckForUpdatesLabel.Layout(0x200800, mCheckForUpdatesSwitch, -aPad, 0, 0, 0);
-            mLayoutButton.Layout(0x2200, mCheckForUpdatesSwitch, 0, aGap, 0, 0);
+            mExpandedWordsSwitch.Layout(0x2200, mCheckForUpdatesSwitch, 0, aGap, 0, 0);
+            mExpandedDefinitionsSwitch.Layout(0x2200, mExpandedWordsSwitch, 0, aGap, 0, 0);
+            bool anEnglishOptions = !Localization.IsTranslated;
+            mLayoutButton.Layout(0x2200, anEnglishOptions ? mExpandedDefinitionsSwitch : mCheckForUpdatesSwitch, 0, aGap, 0, 0);
             mLayoutLabel.Layout(0x200800, mLayoutButton, -aPad, 0, 0, 0);
             mLayoutLabel.mJustifyH = 1;
             mTexturesButton.Layout(0x2200, mLayoutButton, 0, aGap, 0, 0);
@@ -389,6 +430,12 @@ namespace Sexy
             mDefinitionsLabel.SetVisible(aMain && aDefinitions);
             mConfirmScrambleLabel.SetVisible(aMain);
             mConfirmScrambleSwitch.SetVisible(aMain);
+            mFullscreenLabel.SetVisible(aMain && System.OperatingSystem.IsAndroid());
+            mFullscreenSwitch.SetVisible(aMain && System.OperatingSystem.IsAndroid());
+            mExpandedWordsLabel.SetVisible(mExtraPage && anEnglishOptions);
+            mExpandedWordsSwitch.SetVisible(mExtraPage && anEnglishOptions);
+            mExpandedDefinitionsLabel.SetVisible(mExtraPage && anEnglishOptions);
+            mExpandedDefinitionsSwitch.SetVisible(mExtraPage && anEnglishOptions);
             mLandscapeBooksLabel.SetVisible(mExtraPage && aLandscapeBooks);
             mLandscapeBooksSwitch.SetVisible(mExtraPage && aLandscapeBooks);
             mSubmitByDraggingLabel.SetVisible(mExtraPage);
@@ -492,6 +539,22 @@ namespace Sexy
                 if (theOn)
                 {
                     UpdateChecker.Start();
+                }
+                break;
+            case SWITCH_FULLSCREEN:
+                Main.AndroidFullscreen = theOn;
+                Main.AndroidFullscreenChanged?.Invoke(theOn);
+                break;
+            case SWITCH_EXPANDED_WORDS:
+                if (!mApp.SetLexiconOptions(theOn, mApp.mExpandedDefinitions))
+                {
+                    mExpandedWordsSwitch.SetOn(mApp.mExpandedWordList, false);
+                }
+                break;
+            case SWITCH_EXPANDED_DEFINITIONS:
+                if (!mApp.SetLexiconOptions(mApp.mExpandedWordList, theOn))
+                {
+                    mExpandedDefinitionsSwitch.SetOn(mApp.mExpandedDefinitions, false);
                 }
                 break;
             default:

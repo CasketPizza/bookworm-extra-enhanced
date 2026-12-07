@@ -295,7 +295,10 @@ namespace Sexy
         public bool LoadWords()
         {
             Dictionary aDictionary = new Dictionary();
-            if (!aDictionary.LoadFile("dict/oed_encoded.txt"))
+            string aDictionaryPath = mExpandedWordList && !Localization.IsTranslated
+                ? "dict/oed_encoded_expanded.txt"
+                : "dict/oed_encoded.txt";
+            if (!aDictionary.LoadFile(aDictionaryPath))
             {
                 return false;
             }
@@ -308,7 +311,12 @@ namespace Sexy
             // Port: the PC versions of the other languages have no definitions (HAS_DEFINITIONS false, an empty popdefs.txt).
             if (!Localization.IsTranslated)
             {
-                aDefinitionator.Load("dict/oed_definitions.txt");
+                if (!mExpandedDefinitions ||
+                    !aDefinitionator.LoadIndexed("dict/english_definitions.dat",
+                        "dict/english_definitions.idx"))
+                {
+                    aDefinitionator.Load("dict/oed_definitions.txt");
+                }
             }
             mDictionary = aDictionary;
             mBonusWords = aBonusWords;
@@ -316,9 +324,38 @@ namespace Sexy
             return true;
         }
 
+        /// <summary>Switches between the original and expanded English word/definition datasets from the options.</summary>
+        public bool SetLexiconOptions(bool theExpandedWords, bool theExpandedDefinitions)
+        {
+            if (mExpandedWordList == theExpandedWords && mExpandedDefinitions == theExpandedDefinitions)
+            {
+                return true;
+            }
+            bool anOldExpandedWords = mExpandedWordList;
+            bool anOldExpandedDefinitions = mExpandedDefinitions;
+            mExpandedWordList = theExpandedWords;
+            mExpandedDefinitions = theExpandedDefinitions;
+            UnloadWords();
+            if (LoadWords())
+            {
+                if (anOldExpandedWords != mExpandedWordList && !Localization.IsTranslated)
+                {
+                    mBoard?.RevalidateWords();
+                }
+                SaveSettings();
+                return true;
+            }
+            mExpandedWordList = anOldExpandedWords;
+            mExpandedDefinitions = anOldExpandedDefinitions;
+            UnloadWords();
+            LoadWords();
+            return false;
+        }
+
         /// <summary>Port: drops the current language's words (ChangeLanguage, before LoadWords reads the new one's).</summary>
         private void UnloadWords()
         {
+            mDefinitionator?.Dispose();
             mDictionary = null;
             mBonusWords = new System.Collections.Generic.List<string>();
             mDefinitionator = null;
@@ -430,6 +467,11 @@ namespace Sexy
 
         public bool mConfirmScramble = true; // 0x1200
 
+        /// <summary>Optional current-English lexicon settings; off preserves the original game's vocabulary.</summary>
+        public bool mExpandedWordList;
+
+        public bool mExpandedDefinitions;
+
         /// <summary>
         /// Hints already given (0x1201-0x1204, cleared together when hints are switched on again): burning tiles,
         /// fire alert, bonus tile, scramble. Then the "really stuck" hint (0x1205, 0x1208).
@@ -462,6 +504,8 @@ namespace Sexy
             RegistryWriteBoolean("LandscapeBooks", mLandscapeBooks);
             RegistryWriteBoolean("SubmitByDragging", mSubmitByDragging);
             RegistryWriteBoolean("CheckForUpdates", mCheckForUpdates);
+            RegistryWriteBoolean("ExpandedWordList", mExpandedWordList);
+            RegistryWriteBoolean("ExpandedDefinitions", mExpandedDefinitions);
         }
 
         /// <summary>
@@ -498,6 +542,8 @@ namespace Sexy
             RegistryReadBoolean("LandscapeBooks", ref mLandscapeBooks);
             RegistryReadBoolean("SubmitByDragging", ref mSubmitByDragging);
             RegistryReadBoolean("CheckForUpdates", ref mCheckForUpdates);
+            RegistryReadBoolean("ExpandedWordList", ref mExpandedWordList);
+            RegistryReadBoolean("ExpandedDefinitions", ref mExpandedDefinitions);
             int aVolume = 0;
             if (RegistryReadInteger("SfxVolume", ref aVolume))
             {
@@ -667,6 +713,10 @@ namespace Sexy
                 mBoard.LoadGame(theMode);
                 // Port: the save's bonus words may be in the other language.
                 mBoard.SyncBonusWordLanguage();
+                if (!Localization.IsTranslated)
+                {
+                    mBoard.RevalidateWords();
+                }
             }
             if (theMode == GAME_CLASSIC)
             {

@@ -26,6 +26,15 @@ namespace Sexy
         /// </summary>
         public static bool IsMobile => OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
 
+        /// <summary>Android's system bars are hidden by default; Android exposes a setting to show them.</summary>
+        public static bool AndroidFullscreen = true;
+
+        /// <summary>Android host callback to apply and persist the system-bars setting.</summary>
+        public static Action<bool> AndroidFullscreenChanged;
+
+        // MonoGame's Android ClientBounds can be letterboxed inside this view.
+        public Func<Point> AndroidSurfaceSize { private get; set; }
+
         /// <summary>
         /// Port: set by the platform (Android, iOS): how far down from the screen's top a camera cutout (notch) reaches,
         /// in screen pixels as the device is held; 0 without one, and on the desktop.
@@ -121,7 +130,7 @@ namespace Sexy
         public Main()
         {
             Main.graphics = Graphics.GetNew(this);
-            Main.graphics.IsFullScreen = IsMobile;
+            Main.graphics.IsFullScreen = IsMobile && !OperatingSystem.IsAndroid();
             if (IsMobile)
             {
                 // Port: the game is always laid out portrait, but follows the device whichever way it is held
@@ -155,7 +164,11 @@ namespace Sexy
             base.TargetElapsedTime = TimeSpan.FromSeconds(0.01);
             base.Exiting += Main_Exiting;
             Window.AllowUserResizing = true;
-            base.Window.ClientSizeChanged += OnResize;
+            // Android gets its resize from the measured view on the next update, outside MonoGame's reset.
+            if (!OperatingSystem.IsAndroid())
+            {
+                base.Window.ClientSizeChanged += OnResize;
+            }
             IsMouseVisible = true;
             if (!IsMobile)
             {
@@ -215,6 +228,10 @@ namespace Sexy
         /// </summary>
         private Rectangle WindowBounds()
         {
+            if (AndroidSurfaceSize?.Invoke() is Point surface && surface.X > 0 && surface.Y > 0)
+            {
+                return new Rectangle(0, 0, surface.X, surface.Y);
+            }
             Rectangle aBounds = Window.ClientBounds;
             if (!IsMobile && SdlWindow.TryGetSize(Window.Handle, out int aWidth, out int aHeight))
             {
@@ -268,7 +285,10 @@ namespace Sexy
                 return;
             }
             PresentationParameters pp = base.GraphicsDevice.PresentationParameters;
-            if (pp.BackBufferWidth != theBounds.Width || pp.BackBufferHeight != theBounds.Height)
+            bool androidAspectChanged = AndroidSurfaceSize != null &&
+                (Main.graphics.PreferredBackBufferWidth != theBounds.Width ||
+                 Main.graphics.PreferredBackBufferHeight != theBounds.Height);
+            if (androidAspectChanged || pp.BackBufferWidth != theBounds.Width || pp.BackBufferHeight != theBounds.Height)
             {
                 if (IsMobile)
                 {
@@ -425,12 +445,12 @@ namespace Sexy
                 ExitGame();
                 return;
             }
+            CheckWindowSize();
             // A scripted run drives all input itself; the real mouse would otherwise click into it.
             if (!DebugScript.Active)
             {
                 HandleInput(gameTime);
             }
-            CheckWindowSize();
             FollowSurfaceOrientation(GlobalStaticVars.gSexyAppBase);
             UpdateLayout(GlobalStaticVars.gSexyAppBase);
             long aStart = System.Diagnostics.Stopwatch.GetTimestamp();

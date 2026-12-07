@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# The definition index stores byte offsets into the generated UTF-8 data.
+Bookworm/Content/dict/english_definitions.dat binary

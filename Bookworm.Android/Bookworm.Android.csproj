@@ -7,9 +7,10 @@
     <AssemblyName>Bookworm</AssemblyName>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
-    <ApplicationId>com.aidrum.bookworm</ApplicationId>
-    <ApplicationTitle>Bookworm</ApplicationTitle>
-    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationId>com.casketpizza.bookwormextraenhanced</ApplicationId>
+    <ApplicationTitle>Bookworm Extra Enhanced</ApplicationTitle>
+    <!-- Android version code for the fork's current public build. -->
+    <ApplicationVersion>20</ApplicationVersion>
     <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
     <!-- The activity is declared in this template (portrait; the game turns it to landscape where allowed). -->
     <AndroidManifest>AndroidManifest.xml</AndroidManifest>
@@ -18,7 +19,7 @@
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
     <!-- Already-compressed game data (png/jpg/ogg) gains nothing from zip compression in the APK, and stored
          assets are read in place (ApkContentSource). -->
-    <AndroidStoreUncompressedFileExtensions>.png;.jpg;.ogg</AndroidStoreUncompressedFileExtensions>
+    <AndroidStoreUncompressedFileExtensions>.png;.jpg;.ogg;.dat</AndroidStoreUncompressedFileExtensions>
     <!-- Local toolchain: JDK 21 (.NET Android supports 17/21) and the Android Studio SDK. -->
     <JavaSdkDirectory Condition="'$(JavaSdkDirectory)' == '' And Exists('C:\Program Files\Java\jdk-21')">C:\Program Files\Java\jdk-21</JavaSdkDirectory>
     <AndroidSdkDirectory Condition="'$(AndroidSdkDirectory)' == '' And Exists('$(LOCALAPPDATA)\Android\Sdk')">$(LOCALAPPDATA)\Android\Sdk</AndroidSdkDirectory>

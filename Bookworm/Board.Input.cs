@@ -145,6 +145,26 @@ namespace Sexy
             }
         }
 
+        /// <summary>Rechecks saved selections and bonus words against the current English word list.</summary>
+        internal void RevalidateWords()
+        {
+            mWordScore.Validate(mApp.mDictionary);
+            if (!mWordScore.mValid)
+            {
+                mSubmitArrow = false;
+            }
+            if (mBonusWord.Length != 0 && !mApp.mDictionary.IsWord(mBonusWord))
+            {
+                mBonusWord = PickBonusWordByRoll(mApp.mBonusWords, mBonusWord.Length, mNextBonusWord,
+                    (uint)gBonusFillRand.Next()) ?? "";
+            }
+            if (mNextBonusWord.Length != 0 && !mApp.mDictionary.IsWord(mNextBonusWord))
+            {
+                mNextBonusWord = PickBonusWordByRoll(mApp.mBonusWords, mNextBonusWord.Length, mBonusWord,
+                    (uint)gBonusFillRand.Next()) ?? "";
+            }
+        }
+
         /// <summary>
         /// FUN_000093ec: the bonus word made. Lex cheers (anim 7, SOUND_BONUSWORD), "+N BONUS!" rises from the
         /// grid's left edge under the word (or under the last such popup), the points go to the level and game,

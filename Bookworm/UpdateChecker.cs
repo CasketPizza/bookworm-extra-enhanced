@@ -15,9 +15,10 @@ namespace Sexy
     /// </summary>
     public static class UpdateChecker
     {
-        private const string LATEST_RELEASE_URL = "https://api.github.com/repos/aidrum/bookworm-enhanced/releases/latest";
+        private const string RELEASE_REPOSITORY = "CasketPizza/bookworm-extra-enhanced";
+        private const string LATEST_RELEASE_URL = "https://api.github.com/repos/" + RELEASE_REPOSITORY + "/releases/latest";
 
-        public const string RELEASES_PAGE_URL = "https://github.com/aidrum/bookworm-enhanced/releases/latest";
+        public const string RELEASES_PAGE_URL = "https://github.com/" + RELEASE_REPOSITORY + "/releases/latest";
 
         private static int sStarted;
 
@@ -48,7 +49,7 @@ namespace Sexy
             {
                 using HttpClient aClient = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
                 // GitHub's API refuses requests without a User-Agent.
-                aClient.DefaultRequestHeaders.UserAgent.ParseAdd("BookwormEnhanced/" + LocalVersion().ToString(3));
+                aClient.DefaultRequestHeaders.UserAgent.ParseAdd("BookwormExtraEnhanced/" + LocalVersion().ToString(3));
                 aClient.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
                 string aJson = await aClient.GetStringAsync(LATEST_RELEASE_URL).ConfigureAwait(false);
                 using JsonDocument aDoc = JsonDocument.Parse(aJson);
